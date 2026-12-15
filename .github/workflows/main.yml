@@ -1,0 +1,39 @@
+name: Build FO76 Tuning Recorder
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get ReShade 6.8.0 headers (matches the installed ReShade)
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch v6.8.0 --recurse-submodules --shallow-submodules https://github.com/crosire/reshade.git reshade
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "Tag v6.8.0 not found, using the latest ReShade source"
+            Remove-Item -Recurse -Force reshade -ErrorAction SilentlyContinue
+            git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/crosire/reshade.git reshade
+          }
+
+      - name: Configure
+        run: cmake -S . -B build -A x64 -DRESHADE_DIR="${{ github.workspace }}\reshade"
+
+      - name: Build
+        run: cmake --build build --config Release
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item build\Release\FO76Tuning.addon64 dist\
+          Copy-Item README.md dist\
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FO76Tuning
+          path: dist/
